@@ -352,7 +352,7 @@ export default function PersonalTaskView({ personName, cases, onError, onOpenCas
   };
 
   const visibleCases = cases.filter((c) => !c.hidden);
-  const timeChargeCases = visibleCases.filter((c) => c.isTimeChargeCase);
+  const timeChargeCases = visibleCases.filter((c) => c.isTimeChargeCase && c.stage !== "終結");
 
   // 稼働時間は入力欄を設けず、開始・終了時刻から自動算出する（v23）
   const hoursOf = (start: string, end: string) => Number(calcHoursFromTimes(normalizeTimeInput(start), normalizeTimeInput(end))) || 0;

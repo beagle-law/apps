@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Download, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { COLORS, FONT_MINCHO } from "@/lib/constants";
 import { TextInput } from "@/components/ui";
@@ -8,10 +8,13 @@ import { formatDate, currentYearMonth, shiftYearMonth, formatYearMonth, todayStr
 import { invoiceTotal, formatYen } from "@/lib/business/invoice";
 import { downloadInvoicePdf } from "@/lib/invoice-pdf";
 import AutoSaveNote from "@/components/AutoSaveNote";
+import ClientPicker from "@/components/ClientPicker";
+import ClientInvoicing from "@/components/ClientInvoicing";
 import * as api from "@/lib/api-client";
-import type { Invoice, Client } from "@/lib/types";
+import type { Case, Invoice, Client } from "@/lib/types";
 
 interface Props {
+  cases: Case[];
   onOpenCase: (id: string) => void;
   onOpenClient: (clientId: string) => void;
   onError: (msg: string) => void;
@@ -41,7 +44,7 @@ function MonthlyNoteCard({ onError }: { onError: (msg: string) => void }) {
 }
 
 // v29：アプリ外（別のExcel等）で作成した請求書を、請求額のみで登録して入金管理する。
-function ExternalInvoiceCard({ onCreated, onError }: { onCreated: (inv: Invoice) => void; onError: (msg: string) => void }) {
+function ExternalInvoiceCard({ cases, onCreated, onError }: { cases: Case[]; onCreated: (inv: Invoice) => void; onError: (msg: string) => void }) {
   const [open, setOpen] = useState(false);
   const [clients, setClients] = useState<Client[]>([]);
   const [form, setForm] = useState({ clientId: "", issueDate: todayStr(), billingMonth: "", amount: "", notes: "" });
@@ -78,10 +81,7 @@ function ExternalInvoiceCard({ onCreated, onError }: { onCreated: (inv: Invoice)
       {open && (
         <div className="flex flex-col gap-2 mt-3">
           <p className="text-xs" style={{ color: COLORS.slate }}>別のExcelなどで作成した請求書を、請求額だけ登録して、他の請求と同じように入金管理できます。</p>
-          <select value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value })} className="text-sm p-2 rounded outline-none w-full min-w-0" style={{ border: `1px solid ${COLORS.brassLight}` }}>
-            <option value="">顧客を選択</option>
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.clientNumber ? `No.${c.clientNumber}　` : ""}{c.companyName}</option>)}
-          </select>
+          <ClientPicker clients={clients} cases={cases} value={form.clientId} onChange={(clientId) => setForm({ ...form, clientId })} />
           <div className="flex gap-2 min-w-0 flex-wrap">
             <label className="text-xs flex-1 min-w-0" style={{ color: COLORS.slate }}>
               請求対象月（必須）
@@ -106,7 +106,39 @@ function ExternalInvoiceCard({ onCreated, onError }: { onCreated: (inv: Invoice)
   );
 }
 
-export default function BillingView({ onOpenCase, onOpenClient, onError }: Props) {
+// 請求管理の画面から、顧客（案件）を選んで、そのまま請求書を作成する
+function CreateInvoiceCard({ cases, onChanged, onError }: { cases: Case[]; onChanged: () => void; onError: (msg: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [clients, setClients] = useState<Client[]>([]);
+  const [clientId, setClientId] = useState("");
+
+  useEffect(() => {
+    if (!open || clients.length > 0) return;
+    api.fetchClients().then(setClients).catch((e) => onError(e instanceof Error ? e.message : "顧客の取得に失敗しました"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const client = clients.find((c) => c.id === clientId);
+
+  return (
+    <div className="mb-5 flex flex-col gap-3">
+      <div className="rounded p-4" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
+        <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center justify-between text-left">
+          <span className="text-sm font-bold" style={{ fontFamily: FONT_MINCHO, color: COLORS.navy, letterSpacing: "0.05em" }}>請求書を作成する</span>
+          <span className="text-xs" style={{ color: COLORS.slate }}>{open ? "閉じる" : "開く"}</span>
+        </button>
+        {open && (
+          <div className="mt-3">
+            <ClientPicker clients={clients} cases={cases} value={clientId} onChange={setClientId} />
+          </div>
+        )}
+      </div>
+      {open && client && <ClientInvoicing key={client.id} client={client} onError={onError} onInvoicesChanged={onChanged} />}
+    </div>
+  );
+}
+
+export default function BillingView({ cases, onOpenCase, onOpenClient, onError }: Props) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [showPaid, setShowPaid] = useState(false);
   const [expandedMonths, setExpandedMonths] = useState<Set<string>>(new Set()); // 月ごとに、消込済みも含めて全て表示する（二重請求の確認用）
@@ -118,8 +150,11 @@ export default function BillingView({ onOpenCase, onOpenClient, onError }: Props
       return next;
     });
 
-  useEffect(() => {
+  const refreshInvoices = () => {
     api.fetchInvoices().then(setInvoices).catch((e) => onError(e instanceof Error ? e.message : "取得に失敗しました"));
+  };
+  useEffect(() => {
+    refreshInvoices();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -158,14 +193,17 @@ export default function BillingView({ onOpenCase, onOpenClient, onError }: Props
     if (!allGroups.has(ym)) allGroups.set(ym, []);
     allGroups.get(ym)!.push(inv);
   });
-  // 今月に近い月から順に並べる（先々の月に分割払いの予定が並んでも、直近の月が一番上に来る）。同じ近さなら、過去の月を先にする。
-  const monthIndex = (ym: string) => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
-  const nowIndex = monthIndex(currentYearMonth());
-  const sortedMonths = Array.from(allGroups.keys()).sort((a, b) => {
-    const da = Math.abs(monthIndex(a) - nowIndex);
-    const db = Math.abs(monthIndex(b) - nowIndex);
-    return da - db || (a < b ? -1 : 1);
-  });
+  // 今月以前の月を新しい順に並べ、来月以降の月（分割払いの予定など）は、その下に古い順でまとめる。
+  const thisMonth = currentYearMonth();
+  const monthKeys = Array.from(allGroups.keys());
+  const sortedMonths = [
+    ...monthKeys.filter((ym) => ym <= thisMonth).sort((a, b) => b.localeCompare(a)),
+    ...monthKeys.filter((ym) => ym > thisMonth).sort((a, b) => a.localeCompare(b)),
+  ];
+  // 「来月以降」の見出しを出す位置（表示される最初の未来の月）
+  const firstFutureMonth = sortedMonths.find(
+    (ym) => ym > thisMonth && (showPaid || expandedMonths.has(ym) || allGroups.get(ym)!.some((i) => !i.paid))
+  );
 
   return (
     <div className="flex-1 overflow-y-auto p-6">
@@ -185,7 +223,9 @@ export default function BillingView({ onOpenCase, onOpenClient, onError }: Props
           </div>
         </div>
 
-        <ExternalInvoiceCard onCreated={(inv) => setInvoices((prev) => [inv, ...prev])} onError={onError} />
+        <CreateInvoiceCard cases={cases} onChanged={refreshInvoices} onError={onError} />
+
+        <ExternalInvoiceCard cases={cases} onCreated={(inv) => setInvoices((prev) => [inv, ...prev])} onError={onError} />
 
         {sortedMonths.length === 0 ? (
           <p className="text-sm py-10 text-center rounded" style={{ color: COLORS.slate, backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>請求書がありません。</p>
@@ -199,7 +239,11 @@ export default function BillingView({ onOpenCase, onOpenClient, onError }: Props
               const rows = monthAll ? monthInvoices : monthInvoices.filter((i) => !i.paid);
               if (rows.length === 0) return null;
               return (
-                <div key={ym} className="rounded p-3 sm:p-5 min-w-0" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
+                <Fragment key={ym}>
+                {ym === firstFutureMonth && (
+                  <p className="text-sm font-bold pt-3" style={{ fontFamily: FONT_MINCHO, color: COLORS.navy, borderTop: `2px solid ${COLORS.brassLight}` }}>来月以降の請求予定（近い月から順）</p>
+                )}
+                <div className="rounded p-3 sm:p-5 min-w-0" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
                   <div className="flex items-center justify-between mb-3 flex-wrap gap-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="text-sm font-bold" style={{ fontFamily: FONT_MINCHO, color: COLORS.navy }}>{ym}<span className="text-xs font-normal ml-1.5" style={{ color: COLORS.slate }}>請求対象月</span></h3>
@@ -249,6 +293,7 @@ export default function BillingView({ onOpenCase, onOpenClient, onError }: Props
                     ))}
                   </div>
                 </div>
+                </Fragment>
               );
             })}
           </div>

@@ -206,7 +206,16 @@ export default function ExpenseBoardView({ cases, onOpenCase, onCaseUpdated, onE
 
   // ── タイムチャージ ──
   const tcCases = sortCasesByCaseNumber(cases.filter((c) => !c.hidden && !c.isPrivate && c.isTimeChargeCase));
+  // 終結した案件は、入力の選択肢に出さない。カードも、表示する記録（当月・過去月の未請求）がなければ出さない（未請求の見落としを防ぐ）
+  const tcInputCases = tcCases.filter((c) => c.stage !== "終結");
   const byNewest = (a: TimeCharge, b: TimeCharge) => b.date.localeCompare(a.date) || (b.startTime || "").localeCompare(a.startTime || "");
+
+  const tcCardCases = tcCases.filter(
+    (c) =>
+      c.stage !== "終結" ||
+      timeCharges.some((t) => t.caseId === c.id) ||
+      (showPastTc && pastUnbilledTc.some((t) => t.caseId === c.id && t.date < `${month}-01`))
+  );
 
   // ── 経費（個人メモは除く。非表示＝終結日が入った案件などは、既定では出さず、切り替えで表示する） ──
   const expenseCases = sortCasesByCaseNumber(cases.filter((c) => !c.isPrivate && (showHiddenCases || !c.hidden)));
@@ -515,14 +524,14 @@ export default function ExpenseBoardView({ cases, onOpenCase, onCaseUpdated, onE
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)] gap-4 items-start">
           {/* タイムチャージ案件：入力フォームと、開始〜終了時刻をカードに表示 */}
-          <Lane id="board-lane-tc" title="タイムチャージ入力" count={`${tcCases.length}件`} jumpTo={{ label: "経費・預り金へ", targetId: "board-lane-expense" }}>
+          <Lane id="board-lane-tc" title="タイムチャージ入力" count={`${tcCardCases.length}件`} jumpTo={{ label: "経費・預り金へ", targetId: "board-lane-expense" }}>
             <div className="rounded p-3" style={cardStyle}>
               <p className="text-xs font-bold mb-1.5" style={{ color: COLORS.navy }}>タイムチャージを入力</p>
               <TimeChargeForm
                 compact
                 workerChoices={isAdmin ? STAFF_MEMBERS : undefined}
                 defaultWorker={currentUserName}
-                cases={tcCases}
+                cases={tcInputCases}
                 refreshToken={timeCharges.map((t) => `${t.id}${t.date}${t.startTime}${t.endTime}${t.hours}${t.content}`).join("|")}
                 presetCaseId={tcPreset.id}
                 presetNonce={tcPreset.nonce}
@@ -537,8 +546,8 @@ export default function ExpenseBoardView({ cases, onOpenCase, onCaseUpdated, onE
             <label className="flex items-center gap-1.5 text-xs px-1" style={{ color: COLORS.slate }}>
               <input type="checkbox" checked={showPastTc} onChange={(e) => setShowPastTc(e.target.checked)} /> 過去月の未請求も表示する
             </label>
-            {tcCases.length === 0 && <p className="text-xs px-1" style={{ color: COLORS.slate }}>タイムチャージ案件はありません。</p>}
-            {tcCases.map((c) => {
+            {tcCardCases.length === 0 && <p className="text-xs px-1" style={{ color: COLORS.slate }}>タイムチャージ案件はありません。</p>}
+            {tcCardCases.map((c) => {
               const rows = timeCharges.filter((t) => t.caseId === c.id).sort(byNewest);
               // 過去月の未請求（請求書にまだ反映されていないもの）は、月を切り替えても表示し続ける
               const pastRows = showPastTc ? pastUnbilledTc.filter((t) => t.caseId === c.id && t.date < monthStart).sort(byNewest) : [];

@@ -1273,7 +1273,7 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
           <p className="text-sm py-2" style={{ color: COLORS.slate }}>登録された期日はありません。</p>
         ) : (
           <div className="flex flex-col gap-2">
-            {[...selectedCase.hearings].sort((a, b) => (a.date < b.date ? 1 : -1)).map((h) =>
+            {[...selectedCase.hearings].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) || b.date.localeCompare(a.date)).map((h) =>
               editingHearingId === h.id ? (
                 <div key={h.id} className="text-sm p-2.5 rounded flex flex-col gap-2" style={{ backgroundColor: COLORS.paper, border: `1px solid ${COLORS.brassLight}` }}>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">

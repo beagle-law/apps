@@ -527,7 +527,7 @@ export default function CaseTrackerApp() {
               title="ドラッグして案件一覧の幅を調整"
             />
           )}
-          <main className="flex-1 overflow-y-auto p-6">
+          <main className={`${!selectedCase && !isMemoActive ? "hidden md:block " : ""}flex-1 overflow-y-auto p-6`}>
             {!isDesktopLayout && selectedCase && !isMemoActive && (
               <button onClick={() => setSelectedId(null)} className="flex items-center gap-1 text-sm font-bold mb-3 hover:opacity-70" style={{ color: COLORS.navy }}>
                 <ChevronLeft size={16} /> 案件一覧に戻る
@@ -599,7 +599,7 @@ export default function CaseTrackerApp() {
         <KnowledgeView classifications={classifications} onAddClassification={addClassification} onError={setError} />
       )}
 
-      {view === "billing" && <BillingView onOpenCase={openCaseFromElsewhere} onOpenClient={openClientFromCase} onError={setError} />}
+      {view === "billing" && <BillingView cases={cases} onOpenCase={openCaseFromElsewhere} onOpenClient={openClientFromCase} onError={setError} />}
 
       {view === "expenses" && (
         <ExpenseBoardView cases={cases} onOpenCase={openCaseFromElsewhere} onCaseUpdated={updateCaseInState} onError={setError} onCreateInvoice={openClientInvoice} currentUserName={currentUser.displayName} isAdmin={isAdmin} />

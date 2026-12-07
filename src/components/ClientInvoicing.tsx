@@ -15,6 +15,8 @@ import type { Client, TimeCharge, Invoice, ExpenseWithCase, DepositWithCase } fr
 interface Props {
   client: Client;
   onError: (msg: string) => void;
+  /** 請求書の作成・消込み・削除をしたあとに呼ばれる（請求管理の一覧を取り直す） */
+  onInvoicesChanged?: () => void;
 }
 
 interface SectionItemDraft {
@@ -113,7 +115,7 @@ function ExpenseHistoryRow({ e, onToggleChecked, onChanged, onError }: {
       <input type="checkbox" className="mt-1" checked={e.checkedForBilling} disabled={billed} onChange={(ev) => onToggleChecked(e, ev.target.checked)} />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="text-xs flex-shrink-0" style={{ color: COLORS.slate }}>{formatDateShort(e.date)}</span>
+          <span className="text-xs flex-shrink-0" style={{ color: COLORS.slate }}>{formatDate(e.date)}</span>
           <span className="flex-1 font-semibold">{e.category}</span>
           <span className="font-bold flex-shrink-0">¥{e.amount.toLocaleString("ja-JP")}</span>
           {billed && <span className="text-xs flex-shrink-0" style={{ color: COLORS.moss }}>請求済</span>}
@@ -130,7 +132,7 @@ function ExpenseHistoryRow({ e, onToggleChecked, onChanged, onError }: {
 }
 
 // v12 4.1：請求書機能を案件から顧客に紐づけ直した中核コンポーネント。実費履歴・請求書作成・請求書履歴の3カード。
-export default function ClientInvoicing({ client, onError }: Props) {
+export default function ClientInvoicing({ client, onError, onInvoicesChanged }: Props) {
   const [expenseHistory, setExpenseHistory] = useState<ExpenseWithCase[]>([]);
   const [deposits, setDeposits] = useState<DepositWithCase[]>([]); // 預り金の入金履歴（v27。経費とは別枠・参照のみ）
   const [invoiceHistory, setInvoiceHistory] = useState<Invoice[]>([]);
@@ -202,6 +204,30 @@ export default function ClientInvoicing({ client, onError }: Props) {
 
   // ── 請求書作成 ──────────────────────────────────────
   const addSection = () => setInvoiceSections((prev) => [...prev, newSectionDraft(true)]);
+  // 実費だけをExcelでダウンロードする（xlsxはサイズが大きいため、使うときにだけ読み込む）
+  const exportExpensesToExcel = async (list: ExpenseWithCase[]) => {
+    try {
+      const XLSX = await import("xlsx");
+      const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+      const rows: (string | number)[][] = [
+        ["実費一覧"],
+        [`依頼者：${client.companyName}`],
+        [],
+        ["日付", "案件No.", "案件名", "内訳", "金額", "経路", "備考", "請求状況"],
+        ...sorted.map((e) => [e.date.replace(/-/g, "/"), e.caseNumber, e.caseTitle, e.category, e.amount, expenseRouteLabel(e), e.notes, isExpenseBilled(e) ? "請求済" : "未請求"]),
+        [],
+        ["", "", "", "合計", sorted.reduce((s, e) => s + e.amount, 0)],
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = [{ wch: 12 }, { wch: 10 }, { wch: 36 }, { wch: 14 }, { wch: 12 }, { wch: 24 }, { wch: 36 }, { wch: 10 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "実費一覧");
+      XLSX.writeFile(wb, `実費一覧_${client.companyName.replace(/[\\/:*?"<>|]/g, "_")}_${todayStr()}.xlsx`);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : "Excelの作成に失敗しました");
+    }
+  };
+
   const removeSection = (tempId: string) =>
     setInvoiceSections((prev) => (prev.length <= 1 ? prev : prev.filter((s) => s.tempId !== tempId)));
   const updateSection = (tempId: string, updates: Partial<SectionDraft>) =>
@@ -288,6 +314,7 @@ export default function ClientInvoicing({ client, onError }: Props) {
       api.fetchClientUnbilledTimeCharges(client.id).then(setUnbilledTimeCharges).catch(() => setUnbilledTimeCharges([]));
       refreshExpenses();
       refreshInvoices();
+      onInvoicesChanged?.();
     } catch (e) {
       onError(e instanceof Error ? e.message : "請求書の作成に失敗しました");
     } finally {
@@ -300,6 +327,7 @@ export default function ClientInvoicing({ client, onError }: Props) {
     try {
       const updated = await api.markInvoicePaid(inv.id, !inv.paid);
       setInvoiceHistory((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+      onInvoicesChanged?.();
     } catch (e) {
       onError(e instanceof Error ? e.message : "更新に失敗しました");
     }
@@ -316,6 +344,7 @@ export default function ClientInvoicing({ client, onError }: Props) {
       await api.deleteInvoice(id);
       setInvoiceHistory((prev) => prev.filter((i) => i.id !== id));
       refreshExpenses();
+      onInvoicesChanged?.();
     } catch (e) {
       onError(e instanceof Error ? e.message : "削除に失敗しました");
     }
@@ -343,6 +372,16 @@ export default function ClientInvoicing({ client, onError }: Props) {
               <span>実費合計（全期間）：¥{expenseHistory.reduce((s, e) => s + e.amount, 0).toLocaleString("ja-JP")}</span>
               <span className="font-bold">チェック済み合計：¥{checkedTotal.toLocaleString("ja-JP")}</span>
             </div>
+            <div className="flex flex-wrap justify-end gap-2 mt-2">
+              <button onClick={() => exportExpensesToExcel(expenseHistory)} className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded hover:opacity-80" style={{ border: `1px solid ${COLORS.navy}`, color: COLORS.navy }}>
+                <Download size={13} /> 実費をExcelでダウンロード（全{expenseHistory.length}件）
+              </button>
+              {checkedUnbilled.length > 0 && (
+                <button onClick={() => exportExpensesToExcel(checkedUnbilled)} className="flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded hover:opacity-80" style={{ backgroundColor: COLORS.navy, color: "#fff" }}>
+                  <Download size={13} /> チェックした{checkedUnbilled.length}件だけ
+                </button>
+              )}
+            </div>
           </>
         )}
 
@@ -358,7 +397,7 @@ export default function ClientInvoicing({ client, onError }: Props) {
                 <div key={d.id} className="flex items-start gap-2 text-sm p-2 rounded" style={{ backgroundColor: COLORS.paper }}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs flex-shrink-0" style={{ color: COLORS.slate }}>{formatDateShort(d.date)}</span>
+                      <span className="text-xs flex-shrink-0" style={{ color: COLORS.slate }}>{formatDate(d.date)}</span>
                       <span className="flex-1 font-semibold">預り金入金</span>
                       <span className="font-bold flex-shrink-0" style={{ color: COLORS.navy }}>+¥{d.amount.toLocaleString("ja-JP")}</span>
                       <button onClick={() => setEditingDepositId(d.id)} title="訂正" aria-label="訂正" className="p-1.5 -my-1 rounded hover:opacity-70 flex-shrink-0" style={{ color: COLORS.navy }}><Pencil size={14} /></button>
