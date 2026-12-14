@@ -5,6 +5,7 @@ import { X, Plus, Upload, Download } from "lucide-react";
 import { COLORS, FONT_MINCHO } from "@/lib/constants";
 import { formatDate } from "@/lib/dates";
 import { TextInput } from "@/components/ui";
+import CourtLabelMaker from "@/components/CourtLabelMaker";
 import * as api from "@/lib/api-client";
 import type { KnowhowEntry, Template, CaseClassification } from "@/lib/types";
 
@@ -15,7 +16,7 @@ interface Props {
 }
 
 export default function KnowledgeView({ classifications, onAddClassification, onError }: Props) {
-  const [subView, setSubView] = useState<"knowhow" | "templates">("knowhow");
+  const [subView, setSubView] = useState<"knowhow" | "templates" | "labels">("knowhow");
   const [knowhow, setKnowhow] = useState<KnowhowEntry[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [category, setCategory] = useState("");
@@ -184,19 +185,21 @@ export default function KnowledgeView({ classifications, onAddClassification, on
         <h2 className="text-lg mb-4" style={{ fontFamily: FONT_MINCHO, color: COLORS.navy }}>ノウハウ・ひながた</h2>
 
         <div className="flex gap-2 mb-5">
-          {(["knowhow", "templates"] as const).map((v) => (
+          {(["knowhow", "templates", "labels"] as const).map((v) => (
             <button
               key={v}
               onClick={() => setSubView(v)}
               className="text-sm font-bold px-4 py-1.5 rounded-full"
               style={{ backgroundColor: subView === v ? COLORS.navy : "transparent", color: subView === v ? "#fff" : COLORS.navy, border: `1px solid ${COLORS.navy}` }}
             >
-              {v === "knowhow" ? "ノウハウ" : "ひながた"}
+              {v === "knowhow" ? "ノウハウ" : v === "templates" ? "ひながた" : "送付ラベル"}
             </button>
           ))}
         </div>
 
-        {subView === "knowhow" ? (
+        {subView === "labels" ? (
+          <CourtLabelMaker onError={onError} />
+        ) : subView === "knowhow" ? (
           <>
             <div className="flex gap-1.5 flex-wrap items-center mb-4">
               {classifications.map((c) => (
