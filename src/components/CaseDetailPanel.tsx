@@ -101,6 +101,7 @@ function financeDraftFromCase(c: Case) {
     opposingCounselFax: c.opposingCounselFax,
     opposingCounselEmail: c.opposingCounselEmail,
     opposingCounselContactMethod: c.opposingCounselContactMethod,
+    otherContacts: c.otherContacts,
     engagementDate: c.engagementDate,
     noticeSentDate: c.noticeSentDate,
     filingDate: c.filingDate,
@@ -1155,6 +1156,18 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
             <TextInput type="text" value={financeDraft.opposingCounselEmail} onChange={(e) => { setFinanceDraft({ ...financeDraft, opposingCounselEmail: e.target.value }); setFinanceSaved(false); }} className="mt-1 w-full" />
           </label>
         </div>
+
+        <label className="block text-xs mb-3" style={{ color: COLORS.slate }}>
+          その他連絡先
+          <textarea
+            rows={3}
+            value={financeDraft.otherContacts}
+            onChange={(e) => { setFinanceDraft({ ...financeDraft, otherContacts: e.target.value }); setFinanceSaved(false); }}
+            placeholder="上記以外の連絡先（担当者・連絡先など）を自由に記入"
+            className="mt-1 w-full text-sm p-2 rounded outline-none resize-y"
+            style={{ border: `1px solid ${COLORS.brassLight}`, lineHeight: 1.6 }}
+          />
+        </label>
 
         <div className="grid grid-cols-2 gap-3 mb-3">
           <label className="text-xs" style={{ color: COLORS.slate }}>

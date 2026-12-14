@@ -118,6 +118,7 @@ model Case {
   opposingCounselFax           String @default("") // 暗号化
   opposingCounselEmail         String @default("") // 暗号化
   opposingCounselContactMethod String @default("")
+  otherContacts                String @default("") // 暗号化（その他連絡先の自由記入）
   engagementDate               String @default("")
   litigationEngagementDate     String @default("")
   noticeSentDate               String @default("")

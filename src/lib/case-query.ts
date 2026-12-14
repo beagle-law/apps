@@ -70,6 +70,7 @@ export function serializeCase(c: FullCase) {
     opposingCounselFax: decryptField(c.opposingCounselFax),
     opposingCounselEmail: decryptField(c.opposingCounselEmail),
     opposingCounselContactMethod: c.opposingCounselContactMethod,
+    otherContacts: decryptField(c.otherContacts),
     engagementDate: c.engagementDate,
     noticeSentDate: c.noticeSentDate,
     filingDate: c.filingDate,

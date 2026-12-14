@@ -103,6 +103,7 @@ export const patchFinance = (
     opposingCounselFax: string;
     opposingCounselEmail: string;
     opposingCounselContactMethod: string;
+    otherContacts: string;
     engagementDate: string;
     noticeSentDate: string;
     filingDate: string;

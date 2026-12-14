@@ -138,6 +138,7 @@ export interface Case {
   opposingCounselFax: string;
   opposingCounselEmail: string;
   opposingCounselContactMethod: string;
+  otherContacts: string; // その他連絡先（自由記入）
   engagementDate: string;
   noticeSentDate: string;
   filingDate: string;

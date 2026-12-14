@@ -18,6 +18,7 @@ interface FinanceBody {
   opposingCounselFax?: string;
   opposingCounselEmail?: string;
   opposingCounselContactMethod?: string;
+  otherContacts?: string;
   engagementDate?: string;
   noticeSentDate?: string;
   filingDate?: string;
@@ -61,6 +62,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       contactMethod: body.opposingCounselContactMethod,
     })
   );
+  if (body.otherContacts !== undefined) data.otherContacts = encryptField(body.otherContacts);
   if (body.engagementDate !== undefined) data.engagementDate = body.engagementDate;
   if (body.noticeSentDate !== undefined) data.noticeSentDate = body.noticeSentDate;
   if (body.filingDate !== undefined) data.filingDate = body.filingDate;
