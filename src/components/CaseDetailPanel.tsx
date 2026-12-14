@@ -341,6 +341,13 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
   const removeClaimMemoImage = (memoId: string, imageId: string) =>
     run(() => api.deleteClaimMemoImage(selectedCase.id, memoId, imageId));
 
+  // カードの外をクリックしたら（フォーカスがカードの外へ出たら）、未保存の内容を自動で保存する
+  const autoSaveOnLeave = (e: React.FocusEvent<HTMLElement>, saved: boolean, save: () => void) => {
+    const next = e.relatedTarget as Node | null;
+    if (next && e.currentTarget.contains(next)) return;
+    if (!saved) save();
+  };
+
   const saveFinance = () => {
     api
       .patchFinance(selectedCase.id, financeDraft)
@@ -1092,10 +1099,10 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
     <div className="flex flex-col gap-5">
       {/* 案件情報 */}
       {!hiddenSections.has("caseInfo") && (
-      <div className="rounded p-5" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
+      <div onBlur={(e) => autoSaveOnLeave(e, financeSaved, saveFinance)} className="rounded p-5" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-bold" style={{ fontFamily: FONT_MINCHO, color: COLORS.navy, letterSpacing: "0.05em" }}>案件情報</h3>
-          <button onClick={saveFinance} disabled={financeSaved} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded disabled:opacity-40" style={{ backgroundColor: COLORS.navy, color: "#fff" }}><Save size={12} /> 保存</button>
+          <button onClick={saveFinance} disabled={financeSaved} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded disabled:opacity-40" style={{ backgroundColor: COLORS.navy, color: "#fff" }}><Save size={12} /> {financeSaved ? "保存済み" : "保存"}</button>
         </div>
 
         <label className="flex items-center gap-2 text-xs mb-4" style={{ color: COLORS.slate }}>
@@ -1107,7 +1114,7 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
           タイムチャージ案件（タイムチャージ入力の案件選択に表示する）
         </label>
 
-        <FieldLabel>相手方（会社名・屋号・氏名）</FieldLabel>
+        <p className="text-sm font-bold mb-1.5" style={{ color: COLORS.navy }}>相手方<span className="text-xs font-normal ml-1" style={{ color: COLORS.slate }}>（会社名・屋号・氏名）</span></p>
         <TextInput type="text" value={financeDraft.opposingParty} onChange={(e) => { setFinanceDraft({ ...financeDraft, opposingParty: e.target.value }); setFinanceSaved(false); }} className="w-full mb-3" />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
@@ -1121,10 +1128,10 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
           </label>
         </div>
 
-        <p className="text-xs font-bold mb-2" style={{ color: COLORS.slate }}>相手方代理人</p>
+        <p className="text-sm font-bold mb-2" style={{ color: COLORS.navy }}>相手方代理人/交渉先</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
           <label className="text-xs" style={{ color: COLORS.slate }}>
-            事務所
+            商号
             <TextInput type="text" value={financeDraft.opposingCounselOffice} onChange={(e) => { setFinanceDraft({ ...financeDraft, opposingCounselOffice: e.target.value }); setFinanceSaved(false); }} className="mt-1 w-full" />
           </label>
           <label className="text-xs" style={{ color: COLORS.slate }}>
@@ -1220,12 +1227,12 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
 
       {/* 訴訟関係者情報 */}
       {!hiddenSections.has("courtInfo") && (
-      <div className="rounded p-5" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
+      <div onBlur={(e) => autoSaveOnLeave(e, courtInfoSaved, saveCourtInfo)} className="rounded p-5" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-bold flex items-center gap-1.5" style={{ fontFamily: FONT_MINCHO, color: COLORS.navy, letterSpacing: "0.05em" }}>
             <Landmark size={15} /> 訴訟関係者情報
           </h3>
-          <button onClick={saveCourtInfo} disabled={courtInfoSaved} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded disabled:opacity-40" style={{ backgroundColor: COLORS.navy, color: "#fff" }}><Save size={12} /> 保存</button>
+          <button onClick={saveCourtInfo} disabled={courtInfoSaved} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded disabled:opacity-40" style={{ backgroundColor: COLORS.navy, color: "#fff" }}><Save size={12} /> {courtInfoSaved ? "保存済み" : "保存"}</button>
         </div>
         <FieldLabel>事件番号</FieldLabel>
         <TextInput type="text" value={courtInfoDraft.courtCaseNumber} onChange={(e) => { setCourtInfoDraft({ ...courtInfoDraft, courtCaseNumber: e.target.value }); setCourtInfoSaved(false); }} placeholder="例：東京地方裁判所 令和8年(ワ)第1234号" className="w-full mb-4" />

@@ -165,9 +165,34 @@ export default function ClientsView({ cases, onOpenCase, onNewCaseForClient, onE
 
       <main className="flex-1 overflow-y-auto p-6">
         {!draft ? (
-          <div className="h-full flex flex-col items-center justify-center gap-4 text-center py-20">
-            <Building2 size={32} color={COLORS.brass} />
-            <p style={{ color: COLORS.slate }} className="text-sm max-w-xs">左の一覧から顧客を選択するか、「新規顧客を登録」から追加してください。</p>
+          <div className="hidden md:block">
+            {filtered.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-4 text-center py-20">
+                <Building2 size={32} color={COLORS.brass} />
+                <p style={{ color: COLORS.slate }} className="text-sm max-w-xs">該当する顧客がいません。「新規顧客を登録」から追加できます。</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs mb-3" style={{ color: COLORS.slate }}>顧客 {filtered.length}件（左の欄の検索が反映されます。カードを押すと顧客が開きます）</p>
+                <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+                  {filtered.map((c) => {
+                    const mine = cases.filter((x) => x.clientId === c.id && !x.isPrivate);
+                    const active = mine.filter((x) => !x.hidden && x.stage !== "終結");
+                    return (
+                      <button key={c.id} onClick={() => setSelectedId(c.id)} className="text-left p-3 rounded flex flex-col gap-1 transition hover:shadow-md" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
+                        <span className="text-xs" style={{ color: COLORS.slate }}>顧客No.{c.clientNumber ?? "－"}　{c.clientType}</span>
+                        <span className="text-sm font-semibold leading-snug break-words" style={{ fontFamily: FONT_MINCHO }}>{c.companyName}</span>
+                        <span className="text-xs mt-auto pt-1" style={{ color: COLORS.slate }}>案件 {mine.length}件{mine.length > 0 ? `（進行中 ${active.length}件）` : ""}</span>
+                        {active.slice(0, 3).map((x) => (
+                          <span key={x.id} className="text-xs truncate" style={{ color: COLORS.ink }}>・{x.caseNumber}　{x.title}</span>
+                        ))}
+                        {active.length > 3 && <span className="text-xs" style={{ color: COLORS.slate }}>ほか{active.length - 3}件</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="max-w-xl mx-auto flex flex-col gap-5">

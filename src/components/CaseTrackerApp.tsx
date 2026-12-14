@@ -28,6 +28,7 @@ import type { Case, User, CaseClassification } from "@/lib/types";
 import * as api from "@/lib/api-client";
 import { getPendingMemos, removePendingMemo, subscribePending, isNetworkFailure } from "@/lib/offline-queue";
 import { loadBootCache, saveBootCache, clearBootCache } from "@/lib/boot-cache";
+import CaseCardGrid from "@/components/CaseCardGrid";
 import CaseListSidebar from "@/components/CaseListSidebar";
 import CaseDetailPanel from "@/components/CaseDetailPanel";
 
@@ -534,10 +535,7 @@ export default function CaseTrackerApp() {
               </button>
             )}
             {!selectedCase ? (
-              <div className="h-full flex flex-col items-center justify-center gap-4 text-center py-20">
-                <img src="/logo-mark.png" alt="" style={{ width: 96, height: 96, opacity: 0.9 }} />
-                <p style={{ color: COLORS.slate }} className="text-sm max-w-xs">左の一覧から案件を選択するか、「新規案件を登録」から案件を追加してください。</p>
-              </div>
+              <CaseCardGrid cases={filteredCases} onSelect={setSelectedId} />
             ) : (
               <CaseDetailPanel
                 selectedCase={selectedCase}
