@@ -140,22 +140,22 @@ export default function TimeChargeForm({ cases, presetCaseId, presetNonce, refre
 
       {form.caseId && form.date && (
         <div className="rounded p-2.5 text-xs flex flex-col gap-1" style={{ backgroundColor: COLORS.paper, border: `1px dashed ${COLORS.brassLight}` }}>
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onClick={() => setDayOffset((n) => n - 1)} title="前日の履歴を見る" aria-label="前日の履歴を見る" className="p-1 rounded hover:opacity-70" style={{ border: `1px solid ${COLORS.brassLight}`, backgroundColor: COLORS.card, color: COLORS.navy }}>
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={() => setDayOffset((n) => n - 1)} title="前日の履歴を見る" aria-label="前日の履歴を見る" className="p-1 rounded hover:opacity-70 flex-shrink-0" style={{ border: `1px solid ${COLORS.brassLight}`, backgroundColor: COLORS.card, color: COLORS.navy }}>
               <ChevronLeft size={14} />
             </button>
-            <p className="font-bold" style={{ color: COLORS.navy }}>
+            <p className="font-bold flex-1 min-w-0 text-center" style={{ color: COLORS.navy }}>
               {formatDateShort(viewDate)}・この案件の入力済み履歴
             </p>
-            <button type="button" onClick={() => setDayOffset((n) => n + 1)} title="翌日の履歴を見る" aria-label="翌日の履歴を見る" className="p-1 rounded hover:opacity-70" style={{ border: `1px solid ${COLORS.brassLight}`, backgroundColor: COLORS.card, color: COLORS.navy }}>
+            <button type="button" onClick={() => setDayOffset((n) => n + 1)} title="翌日の履歴を見る" aria-label="翌日の履歴を見る" className="p-1 rounded hover:opacity-70 flex-shrink-0" style={{ border: `1px solid ${COLORS.brassLight}`, backgroundColor: COLORS.card, color: COLORS.navy }}>
               <ChevronRight size={14} />
             </button>
-            {dayOffset !== 0 && (
-              <button type="button" onClick={() => setDayOffset(0)} className="underline ml-auto" style={{ color: COLORS.slate }}>
-                入力日（{formatDateShort(form.date)}）に戻る
-              </button>
-            )}
           </div>
+          {dayOffset !== 0 && (
+            <button type="button" onClick={() => setDayOffset(0)} className="underline self-end" style={{ color: COLORS.slate }}>
+              入力日（{formatDateShort(form.date)}）に戻る
+            </button>
+          )}
           {existing === null ? (
             <p style={{ color: COLORS.slate }}>確認中...</p>
           ) : existing.length === 0 ? (
