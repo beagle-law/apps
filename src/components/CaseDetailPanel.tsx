@@ -1114,6 +1114,11 @@ export default function CaseDetailPanel({ selectedCase, onCaseUpdated, onCaseDel
           />
           タイムチャージ案件（タイムチャージ入力の案件選択に表示する）
         </label>
+        {selectedCase.isTimeChargeCase && selectedCase.stage === "終結" && (
+          <p className="text-xs -mt-2 mb-4" style={{ color: COLORS.vermillion }}>
+            ステータスが「終結」のため、タイムチャージ入力の案件選択には表示されません。表示するには、ステータスを「受任・対応中」に変えてください。
+          </p>
+        )}
 
         <p className="text-sm font-bold mb-1.5" style={{ color: COLORS.navy }}>相手方<span className="text-xs font-normal ml-1" style={{ color: COLORS.slate }}>（会社名・屋号・氏名）</span></p>
         <TextInput type="text" value={financeDraft.opposingParty} onChange={(e) => { setFinanceDraft({ ...financeDraft, opposingParty: e.target.value }); setFinanceSaved(false); }} className="w-full mb-3" />

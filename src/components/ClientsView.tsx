@@ -182,6 +182,7 @@ export default function ClientsView({ cases, onOpenCase, onNewCaseForClient, onE
                       <button key={c.id} onClick={() => setSelectedId(c.id)} className="text-left p-3 rounded flex flex-col gap-1 transition hover:shadow-md" style={{ backgroundColor: COLORS.card, border: `1px solid ${COLORS.brassLight}` }}>
                         <span className="text-xs" style={{ color: COLORS.slate }}>顧客No.{c.clientNumber ?? "－"}　{c.clientType}</span>
                         <span className="text-sm font-semibold leading-snug break-words" style={{ fontFamily: FONT_MINCHO }}>{c.companyName}</span>
+                        {c.contactName && <span className="text-xs break-words" style={{ color: COLORS.ink }}>担当者：{c.contactName}</span>}
                         <span className="text-xs mt-auto pt-1" style={{ color: COLORS.slate }}>案件 {mine.length}件{mine.length > 0 ? `（進行中 ${active.length}件）` : ""}</span>
                         {active.slice(0, 3).map((x) => (
                           <span key={x.id} className="text-xs truncate" style={{ color: COLORS.ink }}>・{x.caseNumber}　{x.title}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { COLORS } from "@/lib/constants";
 import { todayStr } from "@/lib/dates";
 import { normalizeTimeInput, calcHoursFromTimes, formatDuration, formatTotalDuration } from "@/lib/business/timecharge";
@@ -30,6 +31,13 @@ interface Props {
   defaultWorker?: string;
 }
 
+/** YYYY-MM-DD の日付を days 日ずらす */
+const shiftDate = (date: string, days: number) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
 // v24：個人画面と経費入力画面で共通のタイムチャージ入力フォーム。
 // 稼働時間は入力欄を設けず、開始・終了時刻から自動算出する。追加後も日付は残し、同じ日に続けて入力できる。
 export default function TimeChargeForm({ cases, presetCaseId, presetNonce, refreshToken, onAdded, onChanged, onError, compact, workerChoices, defaultWorker }: Props) {
@@ -41,19 +49,27 @@ export default function TimeChargeForm({ cases, presetCaseId, presetNonce, refre
   }, [presetCaseId, presetNonce]);
 
   // 日付と案件を選んだ時点で、同じ日・同じ案件の入力済みの稼働履歴を入力欄の直下に表示する
-  const [existing, setExisting] = useState<TimeCharge[] | null>(null);
+  // 左右のボタンで、入力日はそのままに、前日・翌日の履歴を見られる（入力日・案件を変えると入力日の表示に戻る）
+  const [caseRows, setCaseRows] = useState<TimeCharge[] | null>(null);
+  const [dayOffset, setDayOffset] = useState(0);
   const [localReload, setLocalReload] = useState(0);
+  useEffect(() => setDayOffset(0), [form.caseId, form.date]);
+  const viewDate = form.date ? shiftDate(form.date, dayOffset) : "";
+  const existing = useMemo(
+    () => (caseRows === null ? null : caseRows.filter((t) => t.date === viewDate).sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""))),
+    [caseRows, viewDate]
+  );
   useEffect(() => {
     if (!form.caseId || !form.date) {
-      setExisting(null);
+      setCaseRows(null);
       return;
     }
     let cancelled = false;
-    setExisting(null);
+    setCaseRows(null);
     api
       .fetchCaseTimeCharges(form.caseId)
-      .then((rows) => !cancelled && setExisting(rows.filter((t) => t.date === form.date).sort((a, b) => (a.startTime || "").localeCompare(b.startTime || ""))))
-      .catch(() => !cancelled && setExisting([]));
+      .then((rows) => !cancelled && setCaseRows(rows))
+      .catch(() => !cancelled && setCaseRows([]));
     return () => {
       cancelled = true;
     };
@@ -82,6 +98,7 @@ export default function TimeChargeForm({ cases, presetCaseId, presetNonce, refre
       const addedDate = form.date;
       // 同じ日・同じ案件で続けて入力することが多いため、日付と案件は残す
       setForm((prev) => ({ date: prev.date, caseId: prev.caseId, startTime: "", endTime: "", content: "" }));
+      setDayOffset(0);
       setLocalReload((n) => n + 1);
       onAdded(addedDate);
     } catch (e) {
@@ -123,9 +140,22 @@ export default function TimeChargeForm({ cases, presetCaseId, presetNonce, refre
 
       {form.caseId && form.date && (
         <div className="rounded p-2.5 text-xs flex flex-col gap-1" style={{ backgroundColor: COLORS.paper, border: `1px dashed ${COLORS.brassLight}` }}>
-          <p className="font-bold" style={{ color: COLORS.navy }}>
-            {formatDateShort(form.date)}・この案件の入力済み履歴
-          </p>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onClick={() => setDayOffset((n) => n - 1)} title="前日の履歴を見る" aria-label="前日の履歴を見る" className="p-1 rounded hover:opacity-70" style={{ border: `1px solid ${COLORS.brassLight}`, backgroundColor: COLORS.card, color: COLORS.navy }}>
+              <ChevronLeft size={14} />
+            </button>
+            <p className="font-bold" style={{ color: COLORS.navy }}>
+              {formatDateShort(viewDate)}・この案件の入力済み履歴
+            </p>
+            <button type="button" onClick={() => setDayOffset((n) => n + 1)} title="翌日の履歴を見る" aria-label="翌日の履歴を見る" className="p-1 rounded hover:opacity-70" style={{ border: `1px solid ${COLORS.brassLight}`, backgroundColor: COLORS.card, color: COLORS.navy }}>
+              <ChevronRight size={14} />
+            </button>
+            {dayOffset !== 0 && (
+              <button type="button" onClick={() => setDayOffset(0)} className="underline ml-auto" style={{ color: COLORS.slate }}>
+                入力日（{formatDateShort(form.date)}）に戻る
+              </button>
+            )}
+          </div>
           {existing === null ? (
             <p style={{ color: COLORS.slate }}>確認中...</p>
           ) : existing.length === 0 ? (
